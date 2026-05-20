@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JKG · 数据中心</title>
+  <script src="chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d1a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    header { background: linear-gradient(135deg,#1a0a2e,#0d0d1a); border-bottom: 1px solid #2d2d4e; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; color: #a78bfa; letter-spacing: 2px; }
+    .logo span { color: #fbbf24; }
+    .logo-img { height: 34px; width: auto; border-radius: 4px; }
+    nav a { color: #94a3b8; text-decoration: none; margin-left: 20px; font-size: 14px; }
+    nav a:hover { color: #e2e8f0; }
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 20px; }
+
+    /* ── Control card ── */
+    .ctrl-card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .ctrl-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+    .ctrl-group label { display: block; font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; font-weight: 600; }
+    .check-group { display: flex; flex-wrap: wrap; gap: 12px; }
+    .check-item { display: flex; align-items: center; gap: 10px; }
+    .check-item input[type=checkbox] { accent-color: #7c3aed; width: 16px; height: 16px; cursor: pointer; }
+    .check-item label { font-size: 13px; cursor: pointer; color: #cbd5e1; }
+    .date-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .date-range input { background: #0d0d1a; border: 1px solid #2d2d4e; border-radius: 6px; padding: 7px 10px; color: #e2e8f0; font-size: 13px; width: 130px; }
+    .date-range input:focus { outline: none; border-color: #7c3aed; }
+    .date-sep { color: #475569; }
+    .gen-btn { margin-top: 20px; background: #7c3aed; color: #fff; border: none; border-radius: 8px; padding: 10px 28px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+    .gen-btn:hover { opacity: .85; }
+    .gen-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Panel ── */
+    .panel { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .panel-title { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; font-weight: 600; }
+
+    /* ── Selected members showcase ── */
+    .selected-members { display: flex; flex-wrap: wrap; gap: 20px; justify-content: center; }
+    .selected-member { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 72px; }
+    .selected-member .name { font-size: 13px; color: #94a3b8; font-weight: 600; }
+
+    /* ── Radar ── */
+    .radar-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .radar-header .panel-title { margin-bottom: 0; }
+    .view-toggle { display: flex; border: 1px solid #2d2d4e; border-radius: 6px; overflow: hidden; }
+    .view-btn { background: #0d0d1a; border: none; padding: 5px 14px; font-size: 12px; color: #64748b; cursor: pointer; transition: all .15s; }
+    .view-btn.active { background: #7c3aed; color: #fff; }
+    .radar-wrap { display: flex; justify-content: center; width: 100%; }
+    .radar-layout { display: flex; align-items: stretch; gap: 20px; justify-content: center; width: 100%; }
+    .radar-side { width: 240px; flex-shrink: 0; }
+    .radar-side.hidden { display: none; }
+    .radar-center { flex: 1; min-width: 0; display: flex; justify-content: center; }
+    .radar-canvas-wrap { position: relative; width: 100%; max-width: 700px; height: 440px; transition: max-width .3s ease; }
+
+    /* ── Player card (1-2 人侧边展示) ── */
+    .player-card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 16px 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; height: 100%; }
+    .pc-avatar-wrap { position: relative; width: 180px; height: 180px; flex-shrink: 0; }
+    .pc-avatar-img { width: 180px; height: 180px; border-radius: 50%; object-fit: cover; object-position: top; position: relative; z-index: 1; }
+    .pc-avatar-fallback { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 64px; font-weight: 700; color: #0d0d1a; }
+    .pc-name { font-size: 20px; font-weight: 700; margin-bottom: 2px; }
+    .pc-stats { width: 100%; display: flex; flex-direction: column; gap: 2px; }
+    .pc-stat { display: flex; justify-content: space-between; font-size: 12px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,.03); }
+    .pc-stat .lbl { color: #64748b; }
+    .pc-stat .val { color: #e2e8f0; font-weight: 600; }
+
+    /* ── Legend ── */
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Comparison table ── */
+    .cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .cmp-table th { color: #64748b; font-weight: 500; padding: 8px 12px; text-align: left; border-bottom: 1px solid #2d2d4e; }
+    .cmp-table td { padding: 9px 12px; border-bottom: 1px solid #1e1e32; }
+    .cmp-table tr:last-child td { border-bottom: none; }
+    .cmp-table td.best { font-weight: 700; }
+    .member-name-cell { display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Avatar（有图显示图，无图降级为彩色圆点+首字母） ── */
+    .avatar-wrap { position: relative; width: 28px; height: 28px; flex-shrink: 0; }
+    .avatar-img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; object-position: top; position: relative; z-index: 1; }
+    .avatar-fallback { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: #0d0d1a; }
+    .avatar-xs-wrap { position: relative; width: 22px; height: 22px; flex-shrink: 0; }
+    .avatar-xs-img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; object-position: top; position: relative; z-index: 1; }
+    .avatar-xs-fallback { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 700; color: #0d0d1a; }
+    .avatar-lg-wrap { position: relative; width: 52px; height: 52px; flex-shrink: 0; }
+    .avatar-lg-img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; object-position: top; position: relative; z-index: 1; }
+    .avatar-lg-fallback { position: absolute; inset: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #0d0d1a; }
+
+    .empty-hint { color: #475569; text-align: center; padding: 40px; font-size: 14px; }
+
+    /* ── Buttons ── */
+    .btn-sm {
+      background: #2d2d4e; border: 1px solid #3d3d5e; border-radius: 6px;
+      padding: 7px 18px; font-size: 13px; font-weight: 600;
+      color: #cbd5e1; cursor: pointer; transition: all .15s;
+    }
+    .btn-sm:hover { border-color: #7c3aed; color: #e2e8f0; background: #1a1a2e; }
+    .btn-sm.active { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+
+    /* ── Error toast ── */
+    .error-toast { display: none; background: #7f1d1d; border: 1px solid #dc2626; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px; font-size: 13px; color: #fca5a5; }
+    .error-toast .title { font-weight: 700; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="logo.jpeg" class="logo-img" alt="JKG" />Hangzhou <span>JK Gaming</span></div>
+    <nav>
+      <a href="index.html">← 总览</a>
+      <a href="upload.html">上传战报</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>数据中心</h1>
+
+    <!-- Controls -->
+    <div class="ctrl-card">
+      <div class="ctrl-grid">
+        <div class="ctrl-group">
+          <label>选择成员</label>
+          <div style="margin-bottom: 10px; display: flex; gap: 8px;">
+            <button class="btn-sm" onclick="selectAllMembers(true)">✓ 全选</button>
+            <button class="btn-sm" onclick="selectAllMembers(false)">✕ 取消全选</button>
+          </div>
+          <div class="check-group" id="member-checks"><span style="color:#475569;font-size:13px">加载中…</span></div>
+        </div>
+        <div class="ctrl-group">
+          <label>选择指标（雷达图各轴）</label>
+          <div class="check-group" id="metric-checks"></div>
+        </div>
+        <div class="ctrl-group">
+          <label>时间范围</label>
+          <div class="date-range">
+            <input type="date" id="start-date" />
+            <span class="date-sep">—</span>
+            <input type="date" id="end-date" />
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:20px;align-items:center">
+        <div class="check-item">
+          <input type="checkbox" id="show-avg" checked onchange="toggleAvg()" />
+          <label for="show-avg">显示团队平均值</label>
+        </div>
+      </div>
+      <button class="gen-btn" id="gen-btn" onclick="generate()">生成图表</button>
+    </div>
+
+    <!-- Error toast -->
+    <div class="error-toast" id="error-toast">
+      <div class="title">⚠ 出错了</div>
+      <div id="error-msg"></div>
+    </div>
+
+    <!-- Selected members -->
+    <div class="panel" id="selected-panel" style="display:none">
+      <div class="panel-title">已选成员</div>
+      <div class="selected-members" id="selected-members"></div>
+    </div>
+
+    <!-- Radar chart -->
+    <div class="panel" id="radar-panel">
+      <div class="radar-header">
+        <div class="panel-title">雷达图 <span style="color:#374151;font-size:11px">（虚线 = 团队平均）</span></div>
+        <div class="view-toggle">
+          <button class="view-btn" id="btn-norm" onclick="setViewMode('norm')">归一化</button>
+          <button class="view-btn active" id="btn-raw"  onclick="setViewMode('raw')">原始值</button>
+        </div>
+      </div>
+      <div class="empty-hint" id="radar-hint">选择成员和指标后点击「生成图表」</div>
+      <div class="radar-wrap" id="radar-wrap" style="display:none">
+        <div class="radar-layout" id="radar-layout">
+          <div class="radar-side hidden" id="radar-side-left"></div>
+          <div class="radar-center">
+            <div class="radar-canvas-wrap" id="radar-canvas-wrap"><canvas id="radar-chart"></canvas></div>
+          </div>
+          <div class="radar-side hidden" id="radar-side-right"></div>
+        </div>
+      </div>
+      <div class="legend" id="radar-legend"></div>
+    </div>
+
+    <!-- Comparison table -->
+    <div class="panel" id="table-panel" style="display:none">
+      <div class="panel-title">数据对比（原始值）</div>
+      <table class="cmp-table" id="cmp-table"></table>
+    </div>
+  </main>
+
+  <script>
+    const API = (window.location.hostname === 'localhost' && window.location.port === '3000')
+        ? 'http://localhost:8000'
+        : '';
+    let radarChart  = null;
+    let lastData    = null;   // 缓存最后一次 API 返回，切换视图时复用
+    let viewMode    = 'raw'; // 'norm' | 'raw'
+    let allMembers  = [];     // 成员列表缓存，供已选成员展示使用
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.getElementById('btn-norm').classList.toggle('active', mode === 'norm');
+      document.getElementById('btn-raw').classList.toggle('active',  mode === 'raw');
+      if (lastData) renderRadar(lastData);
+    }
+
+    function toggleAvg() {
+      if (lastData) {
+        renderRadar(lastData);
+        renderTable(lastData);
+      }
+    }
+
+    function selectAllMembers(select) {
+      document.querySelectorAll('#member-checks input[type=checkbox]').forEach(cb => cb.checked = select);
+      updateSelectedMembers();
+      if (lastData) { renderRadar(lastData); renderTable(lastData); }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('error-toast');
+      document.getElementById('error-msg').textContent = msg;
+      el.style.display = 'block';
+      console.error(msg);
+    }
+
+    function hideError() {
+      document.getElementById('error-toast').style.display = 'none';
+    }
+
+    const METRICS = [
+      { key: 'kda',            label: 'KDA' },
+      { key: 'win_rate',       label: '胜率(%)' },
+      { key: 'damage_share',   label: '输出占比(%)' },
+      { key: 'gold_share',     label: '经济占比(%)' },
+      { key: 'participation',  label: '参团率(%)' },
+      { key: 'gold_to_damage', label: '经济转输出' },
+      { key: 'avg_damage',     label: '场均伤害' },
+      { key: 'avg_gold',       label: '场均经济' },
+      { key: 'total_kills',    label: '总击杀' },
+      { key: 'total_assists',  label: '总助攻' },
+      { key: 'avg_score',      label: '场均评分' },
+      { key: 'total_deaths',   label: '总死亡' },
+      { key: 'mvp_count',      label: 'MVP数量' },
+    ];
+
+    // 雷达图调色盘（成员颜色会覆盖，这是备用）
+    const PALETTE = ['#a78bfa','#fbbf24','#34d399','#f87171','#60a5fa','#f97316','#2dd4bf'];
+
+    // ── Load members ────────────────────────────────────────────────────────
+    async function loadMembers() {
+      const wrap = document.getElementById('member-checks');
+      let members;
+      try {
+        members = await fetch(`${API}/api/stats/members`).then(r => { if (!r.ok) throw new Error(r.statusText); return r.json(); });
+      } catch (e) {
+        console.error('loadMembers 失败', e);
+        wrap.innerHTML = '<span style="color:#f87171;font-size:13px">加载失败</span>';
+        return [];
+      }
+      wrap.innerHTML = members.map(m => `
+        <div class="check-item">
+          <input type="checkbox" id="m_${m.id}" value="${m.id}" checked onchange="updateSelectedMembers()" />
+          <div class="avatar-wrap">
+            <img src="avatars/${m.name}.png?v=2" class="avatar-img" onerror="this.onerror=null;this.style.display='none'" alt="${m.name}" />
+            <div class="avatar-fallback" style="background:${m.color}">${m.name[0]}</div>
+          </div>
+          <label for="m_${m.id}" style="color:${m.color}">${m.name}</label>
+        </div>
+      `).join('');
+      allMembers = members;
+      updateSelectedMembers();
+      return members;
+    }
+
+    function updateSelectedMembers() {
+      const wrap = document.getElementById('selected-members');
+      const checked = [...document.querySelectorAll('#member-checks input:checked')].map(el => parseInt(el.value));
+      const selected = allMembers.filter(m => checked.includes(m.id));
+      const panel = document.getElementById('selected-panel');
+      if (!selected.length) { panel.style.display = 'none'; return; }
+      panel.style.display = 'block';
+      wrap.innerHTML = selected.map(m => `
+        <div class="selected-member">
+          <div class="avatar-lg-wrap">
+            <img src="avatars/${m.name}.png?v=2" class="avatar-lg-img" onerror="this.onerror=null;this.style.display='none'" alt="${m.name}" />
+            <div class="avatar-lg-fallback" style="background:${m.color}">${m.name[0]}</div>
+          </div>
+          <div class="name" style="color:${m.color}">${m.name}</div>
+        </div>
+      `).join('');
+    }
+
+    function buildMetricChecks() {
+      const defaults = new Set(['kda','damage_share','participation','gold_to_damage','win_rate']);
+      document.getElementById('metric-checks').innerHTML = METRICS.map(m => `
+        <div class="check-item">
+          <input type="checkbox" id="mt_${m.key}" value="${m.key}" ${defaults.has(m.key) ? 'checked' : ''} />
+          <label for="mt_${m.key}">${m.label}</label>
+        </div>
+      `).join('');
+    }
+
+    // ── Generate ────────────────────────────────────────────────────────────
+    async function generate() {
+      const memberIds = [...document.querySelectorAll('#member-checks input:checked')].map(el => el.value);
+      const metrics   = [...document.querySelectorAll('#metric-checks input:checked')].map(el => el.value);
+
+      hideError();
+      if (!memberIds.length) { showError('请至少选择一名成员'); return; }
+      if (metrics.length < 3) { showError('请至少选择 3 个指标'); return; }
+
+      const btn = document.getElementById('gen-btn');
+      btn.disabled = true;
+      btn.textContent = '生成中…';
+
+      const p = new URLSearchParams({ member_ids: memberIds.join(','), metrics: metrics.join(',') });
+      const sd = document.getElementById('start-date').value;
+      const ed = document.getElementById('end-date').value;
+      if (sd) p.set('start_date', sd);
+      if (ed) p.set('end_date', ed);
+
+      try {
+        const res = await fetch(`${API}/api/stats/radar?${p}`);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        if (!data.members || !data.members.length) throw new Error('无数据');
+        lastData = data;
+        renderRadar(data);
+        renderTable(data);
+      } catch (e) {
+        showError('获取数据失败：' + e.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '生成图表';
+      }
+    }
+
+    // ── Radar chart ─────────────────────────────────────────────────────────
+    // ── Player side cards (1-2 人时展示) ────────────────────────────────────
+    function renderSideCards(data) {
+      const left  = document.getElementById('radar-side-left');
+      const right = document.getElementById('radar-side-right');
+      const members = data.members;
+      const n = members.length;
+
+      if (n === 0 || n > 2) {
+        left.classList.add('hidden');
+        right.classList.add('hidden');
+        document.getElementById('radar-canvas-wrap').style.maxWidth = '700px';
+        return;
+      }
+      document.getElementById('radar-canvas-wrap').style.maxWidth = '460px';
+
+      function cardHTML(md) {
+        const color = md.member.color || '#a78bfa';
+        const name  = md.member.name;
+        const stats = data.metrics.map((key, i) => {
+          const v = md.raw_values[i];
+          const display = typeof v === 'number' && v >= 1000 ? (v/1000).toFixed(1)+'k' : typeof v === 'number' ? v.toFixed(1) : v;
+          return `<div class="pc-stat"><span class="lbl">${data.metric_labels[i]}</span><span class="val">${display}</span></div>`;
+        }).join('');
+        return `<div class="player-card">
+          <div class="pc-avatar-wrap">
+            <img src="avatars/${name}.png?v=2" class="pc-avatar-img" onerror="this.onerror=null;this.style.display='none'" alt="${name}" />
+            <div class="pc-avatar-fallback" style="background:${color}">${name[0]}</div>
+          </div>
+          <div class="pc-name" style="color:${color}">${name}</div>
+          <div class="pc-stats">${stats}</div>
+        </div>`;
+      }
+
+      left.classList.remove('hidden');
+      left.innerHTML = cardHTML(members[0]);
+
+      if (n === 2) {
+        right.classList.remove('hidden');
+        right.innerHTML = cardHTML(members[1]);
+      } else {
+        right.classList.add('hidden');
+      }
+    }
+
+    // ── Radar chart ─────────────────────────────────────────────────────────
+    function renderRadar(data) {
+      document.getElementById('radar-hint').style.display = 'none';
+      document.getElementById('radar-wrap').style.display = 'flex';
+      renderSideCards(data);
+
+      if (radarChart) { radarChart.destroy(); radarChart = null; }
+
+      const isRaw    = viewMode === 'raw';
+      const labels   = data.metric_labels;
+      const nMetrics = data.metrics.length;
+
+      // ── 原始值模式：每个指标独立缩放到 [0, axisMax]，axisMax = 全成员最大值 × 1.15
+      // 这样形状有意义（越接近边缘 = 越接近该指标的最强），tooltip 显示真实数值
+      const axisMins = data.metrics.map((_, i) =>
+        Math.min(...data.members.map(md => md.raw_values[i])));
+      const axisMaxs = data.metrics.map((_, i) =>
+        Math.max(...data.members.map(md => md.raw_values[i])) * 1.15 || 1);
+
+      function toPlotValue(metricIdx, rawVal) {
+        if (!isRaw) return rawVal; // 归一化模式直接用 normalized_values
+        const lo = 0, hi = axisMaxs[metricIdx];
+        return hi > 0 ? (rawVal / hi) * 100 : 0;
+      }
+
+      // 团队平均（原始值，来自后端全队统计）
+      const rawTeamAvg = data.team_average_raw;
+
+      const datasets = data.members.map((md, idx) => {
+        const color  = md.member.color || PALETTE[idx % PALETTE.length];
+        const plotData = isRaw
+          ? md.raw_values.map((v, i) => toPlotValue(i, v))
+          : md.normalized_values;
+        return {
+          label: md.member.name,
+          _raw: md.raw_values,       // 存原始值供 tooltip 使用
+          data: plotData,
+          borderColor: color,
+          backgroundColor: color + '18',
+          borderWidth: 2,
+          pointBackgroundColor: color,
+          pointRadius: 3,
+        };
+      });
+
+      // 团队平均虚线（可开关）
+      const showAvg = document.getElementById('show-avg').checked;
+      const teamAvgNorm = data.team_average_normalized;
+      if (showAvg && teamAvgNorm && teamAvgNorm.length > 0) {
+        const avgPlotData = isRaw
+          ? rawTeamAvg.map((v, i) => toPlotValue(i, v))
+          : teamAvgNorm;
+        datasets.push({
+          label: '团队平均',
+          _raw: rawTeamAvg,
+          data: avgPlotData,
+          borderColor: '#94a3b8',
+          backgroundColor: '#94a3b820',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 3,
+          pointBackgroundColor: '#94a3b8',
+          fill: false,
+        });
+      }
+
+      // 雷达图最大刻度：如果团队平均超出 100%，扩展到 120%
+      const showAvgScale = document.getElementById('show-avg').checked;
+      let radarMax = 100;
+      if (showAvgScale && data.team_average_normalized) {
+        const maxNorm = Math.max(...data.team_average_normalized);
+        if (maxNorm > 100) radarMax = 120;
+      }
+
+      const ctx = document.getElementById('radar-chart').getContext('2d');
+      radarChart = new Chart(ctx, {
+        type: 'radar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 0, max: radarMax,
+              ticks: { display: false },
+              grid:        { color: '#2d2d4e' },
+              angleLines:  { color: '#2d2d4e' },
+              pointLabels: { color: '#94a3b8', font: { size: 12 } },
+            },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                // tooltip 永远显示原始值
+                label: ctx => {
+                  const raw = ctx.dataset._raw?.[ctx.dataIndex];
+                  const suffix = isRaw ? '' : '（归一化）';
+                  const display = typeof raw === 'number' && raw >= 1000
+                    ? (raw / 1000).toFixed(1) + 'k'
+                    : raw;
+                  return `${ctx.dataset.label}: ${display}${suffix}`;
+                },
+              },
+            },
+          },
+        },
+      });
+
+      // Custom legend — showAvg 已在上面定义，复用即可
+      const legendItems = data.members.map(md => {
+        const color = md.member.color || '#a78bfa';
+        const name  = md.member.name;
+        return `<div class="legend-item">
+          <div class="avatar-xs-wrap">
+            <img src="avatars/${name}.png?v=2" class="avatar-xs-img" onerror="this.onerror=null;this.style.display='none'" alt="${name}" />
+            <div class="avatar-xs-fallback" style="background:${color}">${name[0]}</div>
+          </div>
+          ${name}
+        </div>`;
+      });
+      if (showAvg) {
+        legendItems.push(`<div class="legend-item">
+           <div class="avatar-xs-wrap">
+             <div style="position:absolute;inset:2px;border-radius:50%;border:2px dashed #94a3b8"></div>
+           </div>
+           团队平均
+         </div>`);
+      }
+      document.getElementById('radar-legend').innerHTML = legendItems.join('');
+    }
+
+    // ── Comparison table ────────────────────────────────────────────────────
+    function renderTable(data) {
+      document.getElementById('table-panel').style.display = 'block';
+
+      const metricLabels = data.metric_labels;
+      const metrics      = data.metrics;
+      const members      = data.members;
+
+      // 每列找最优值（higher_is_better 的最大，deaths 的最小）
+      const HIGHER_IS_BETTER = new Set(['kda','win_rate','avg_damage','avg_gold','damage_share','gold_share','participation','gold_to_damage','total_kills','total_assists','games','mvp_count']);
+      const bestIdx = metrics.map((m, i) => {
+        const vals = members.map(md => md.raw_values[i]);
+        return HIGHER_IS_BETTER.has(m)
+          ? vals.indexOf(Math.max(...vals))
+          : vals.indexOf(Math.min(...vals));
+      });
+
+      const thead = `<thead><tr>
+        <th>成员</th>
+        ${metricLabels.map(l => `<th>${l}</th>`).join('')}
+      </tr></thead>`;
+
+      let tbody = members.map(md => {
+        const cells = md.raw_values.map((v, i) => {
+          const isBest = members.indexOf(md) === bestIdx[i];
+          const color  = isBest ? (md.member.color || '#a78bfa') : '';
+          return `<td class="${isBest ? 'best' : ''}" style="color:${color}">${typeof v === 'number' && v > 1000 ? (v/1000).toFixed(1)+'k' : v}</td>`;
+        }).join('');
+        const color = md.member.color || '#a78bfa';
+        const name  = md.member.name;
+        return `<tr>
+          <td><div class="member-name-cell">
+            <div class="avatar-xs-wrap">
+              <img src="avatars/${name}.png?v=2" class="avatar-xs-img" onerror="this.onerror=null;this.style.display='none'" alt="${name}" />
+              <div class="avatar-xs-fallback" style="background:${color}">${name[0]}</div>
+            </div>
+            ${name}
+          </div></td>
+          ${cells}
+        </tr>`;
+      }).join('');
+
+      // 团队平均值行（可开关）
+      const showAvg = document.getElementById('show-avg').checked;
+      if (showAvg && data.team_average_raw && data.team_average_raw.length) {
+        const avgCells = data.team_average_raw.map(avg =>
+          `<td style="color:#94a3b8">${typeof avg === 'number' && avg > 1000 ? (avg/1000).toFixed(1)+'k' : avg.toFixed(1)}</td>`
+        ).join('');
+        tbody += `<tr style="border-top:2px solid #2d2d4e">
+          <td><div class="member-name-cell">
+            <div class="avatar-xs-wrap">
+              <div style="position:absolute;inset:2px;border-radius:50%;border:2px dashed #94a3b8"></div>
+            </div>
+            <span style="color:#94a3b8">团队平均</span>
+          </div></td>
+          ${avgCells}
+        </tr>`;
+      }
+
+      document.getElementById('cmp-table').innerHTML = thead + `<tbody>${tbody}</tbody>`;
+    }
+
+    // ── Init ────────────────────────────────────────────────────────────────
+    async function init() {
+      await loadMembers();
+      buildMetricChecks();
+
+      // 时间范围默认值：开始 = 项目起始日，结束 = 当天
+      document.getElementById('start-date').value = '2026-05-20';
+      document.getElementById('end-date').value = new Date().toISOString().split('T')[0];
+
+      // 自动生成雷达图（让用户一进来就能看到数据）
+      try { generate(); } catch (e) { showError('初始化失败：' + e.message); }
+    }
+    init();
+  </script>
+</body>
+</html>

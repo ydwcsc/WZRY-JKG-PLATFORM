@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JKG · 批量上传战报</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d1a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    header { background: linear-gradient(135deg,#1a0a2e,#0d0d1a); border-bottom: 1px solid #2d2d4e; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; color: #a78bfa; letter-spacing: 2px; }
+    .logo span { color: #fbbf24; }
+    .logo-img { height: 34px; width: auto; border-radius: 4px; }
+    nav a { color: #94a3b8; text-decoration: none; margin-left: 20px; font-size: 14px; }
+    nav a:hover { color: #e2e8f0; }
+    main { max-width: 860px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+    .sub { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+
+    /* ── Cards ── */
+    .card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+
+    /* ── Drop zone ── */
+    .drop-zone { border: 2px dashed #2d2d4e; border-radius: 10px; padding: 40px 20px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; position: relative; }
+    .drop-zone.drag-over { border-color: #7c3aed; background: rgba(124,58,237,.06); }
+    .drop-zone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .drop-icon { font-size: 36px; margin-bottom: 8px; }
+    .drop-tip  { font-size: 14px; color: #64748b; }
+    .drop-tip strong { color: #a78bfa; }
+
+    /* ── Thumbnail grid ── */
+    .thumb-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .thumb-item { position: relative; width: 80px; height: 60px; border-radius: 6px; overflow: hidden; border: 1px solid #2d2d4e; }
+    .thumb-item img { width: 100%; height: 100%; object-fit: cover; }
+    .thumb-item .type-badge { position: absolute; bottom: 2px; left: 2px; font-size: 9px; padding: 1px 4px; border-radius: 3px; font-weight: 700; }
+    .badge-kda  { background: #7c3aed; color: #fff; }
+    .badge-dmg  { background: #059669; color: #fff; }
+    .badge-unk  { background: #475569; color: #fff; }
+    .thumb-item .remove-btn { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.6); border: none; color: #f87171; font-size: 11px; width: 16px; height: 16px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; }
+
+    /* ── Form row ── */
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+    label { display: block; font-size: 12px; color: #64748b; margin-bottom: 5px; }
+    input[type=text], input[type=date], input[type=number], input[type=password] {
+      width: 100%; background: #0d0d1a; border: 1px solid #2d2d4e; border-radius: 8px;
+      padding: 9px 12px; color: #e2e8f0; font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #7c3aed; }
+
+    /* ── Buttons ── */
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; border: none; transition: opacity .2s; }
+    .btn-primary { background: #7c3aed; color: #fff; }
+    .btn-primary:hover { opacity: .85; }
+    .btn-save   { background: #059669; color: #fff; }
+    .btn-save:hover { opacity: .85; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Progress ── */
+    .progress-wrap { display: none; }
+    .progress-bar-bg { background: #0d0d1a; border-radius: 4px; height: 6px; overflow: hidden; margin: 10px 0; }
+    .progress-bar-fill { height: 100%; background: #7c3aed; border-radius: 4px; transition: width .3s; }
+    .progress-text { font-size: 13px; color: #94a3b8; }
+
+    /* ── Results ── */
+    #results-section { display: none; }
+    .results-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .results-header h2 { font-size: 16px; font-weight: 700; }
+    .results-summary { font-size: 13px; color: #64748b; }
+
+    /* ── Game card ── */
+    .game-card { background: #0d0d1a; border: 1px solid #2d2d4e; border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+    .game-card-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; user-select: none; }
+    .game-card-header:hover { background: rgba(255,255,255,.02); }
+    .game-idx { font-weight: 700; font-size: 14px; color: #94a3b8; min-width: 36px; }
+    .result-badge { font-weight: 700; font-size: 13px; padding: 2px 10px; border-radius: 4px; }
+    .win-badge  { background: rgba(52,211,153,.15); color: #34d399; }
+    .loss-badge { background: rgba(248,113,113,.15); color: #f87171; }
+    .member-count { font-size: 12px; color: #64748b; flex: 1; }
+    .match-score { font-size: 11px; color: #475569; }
+    .src-files { font-size: 11px; color: #374151; margin-left: auto; }
+    .chevron { color: #475569; transition: transform .2s; font-size: 12px; }
+    .game-card.open .chevron { transform: rotate(90deg); }
+
+    .game-card-body { display: none; padding: 0 16px 14px; }
+    .game-card.open .game-card-body { display: block; }
+
+    /* ── Date/index edit row ── */
+    .date-edit-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .date-edit-row label { font-size: 12px; color: #64748b; white-space: nowrap; margin-bottom: 0; }
+    .date-edit-row input { width: auto; flex: 1; max-width: 160px; }
+    .date-edit-row input[type=number] { max-width: 70px; }
+
+    /* ── Player table ── */
+    .player-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .player-tbl th { color: #475569; font-weight: 500; padding: 5px 8px; text-align: left; border-bottom: 1px solid #1e1e32; }
+    .player-tbl td { padding: 7px 8px; border-bottom: 1px solid #1a1a2e; }
+    .player-tbl tr:last-child td { border-bottom: none; }
+    .matched-icon   { color: #34d399; }
+    .unmatched-icon { color: #f87171; }
+    .fuzzy-hint { font-size: 10px; color: #475569; }
+    .pos-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+    .pos-top    { background: #7c1d1d; color: #fca5a5; }
+    .pos-bot    { background: #14532d; color: #86efac; }
+    .pos-jungle { background: #1e3a5f; color: #93c5fd; }
+    .pos-mid    { background: #3b0764; color: #d8b4fe; }
+    .pos-sup    { background: #78350f; color: #fde68a; }
+
+    /* ── Unmatched images ── */
+    .unmatched-list { margin-top: 12px; }
+    .unmatched-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #f87171; padding: 5px 0; }
+
+    /* ── Save footer ── */
+    .save-footer { position: sticky; bottom: 0; background: #0d0d1a; border-top: 1px solid #2d2d4e; padding: 12px 20px; display: flex; align-items: center; gap: 12px; }
+    .save-status { font-size: 13px; flex: 1; }
+
+    /* ── Msg ── */
+    .msg { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-top: 10px; }
+    .msg-err { background: #450a0a; border: 1px solid #ef4444; color: #fca5a5; }
+    .msg-ok  { background: #052e16; border: 1px solid #22c55e; color: #86efac; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="logo.jpeg" class="logo-img" alt="JKG" />Hangzhou <span>JK Gaming</span></div>
+    <nav><a href="index.html">← 总览</a></nav>
+  </header>
+
+  <main>
+    <h1>批量上传战报</h1>
+    <p class="sub">一次性上传所有截图（KDA页 + 数据页混合），系统自动配对同场比赛。</p>
+
+    <!-- 拖拽上传区 -->
+    <div class="card">
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" multiple accept="image/*" />
+        <div class="drop-icon">📂</div>
+        <div class="drop-tip">拖拽截图到此处，或 <strong>点击选择文件</strong></div>
+        <div class="drop-tip" style="margin-top:4px;font-size:12px">支持同时选择多张，KDA页和数据页随意混合</div>
+      </div>
+      <div class="thumb-grid" id="thumb-grid"></div>
+    </div>
+
+    <!-- 基础信息 -->
+    <div class="card">
+      <div class="form-row">
+        <div>
+          <label>编辑密码</label>
+          <input type="password" id="password" placeholder="jkgnb" />
+        </div>
+        <div>
+          <label>对战日期</label>
+          <input type="date" id="default-date" />
+        </div>
+        <div></div>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:16px">
+      <button class="btn btn-primary" id="process-btn" onclick="startBatch()">⚡ 开始批量识别</button>
+      <div id="process-msg"></div>
+    </div>
+
+    <!-- 进度条 -->
+    <div class="progress-wrap" id="progress-wrap">
+      <div class="progress-text" id="progress-text">扫描中…</div>
+      <div class="progress-bar-bg"><div class="progress-bar-fill" id="progress-bar" style="width:0%"></div></div>
+    </div>
+
+    <!-- 识别结果 -->
+    <div id="results-section">
+      <div class="results-header">
+        <h2>识别结果</h2>
+        <span class="results-summary" id="results-summary"></span>
+      </div>
+      <div id="games-list"></div>
+      <div id="unmatched-section"></div>
+    </div>
+  </main>
+
+  <!-- 保存悬浮栏 -->
+  <div class="save-footer" id="save-footer" style="display:none">
+    <div class="save-status" id="save-status"></div>
+    <button class="btn btn-save" id="save-btn" onclick="saveAll()">✓ 全部保存</button>
+    <div id="save-msg"></div>
+  </div>
+
+  <script>
+    const API = (window.location.hostname === 'localhost' && window.location.port === '3000')
+        ? 'http://localhost:8000'
+        : '';
+
+    // ── State ──────────────────────────────────────────────────────────────
+    const files = [];        // [{file, previewUrl, scanType}]
+    let extractedGames = []; // API 返回的 games 数组，含 players
+
+    const POS_CLASS = { '对抗路':'pos-top','发育路':'pos-bot','打野':'pos-jungle','中路':'pos-mid','辅助':'pos-sup' };
+    function ratingIcon(r) { if (!r) return ''; if (r.includes('顶级')) return '⭐'; if (r.includes('金牌')) return '🥇'; if (r.includes('银牌')) return '🥈'; if (r.includes('铜牌')) return '🥉'; return ''; }
+
+    // ── File handling ──────────────────────────────────────────────────────
+    document.getElementById('default-date').value = new Date().toISOString().slice(0,10);
+
+    const dropZone  = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      addFiles([...e.dataTransfer.files]);
+    });
+    fileInput.addEventListener('change', () => { addFiles([...fileInput.files]); fileInput.value = ''; });
+
+    function addFiles(newFiles) {
+      newFiles.forEach(f => {
+        if (!f.type.startsWith('image/')) return;
+        const url = URL.createObjectURL(f);
+        files.push({ file: f, previewUrl: url, scanType: 'pending' });
+      });
+      renderThumbs();
+    }
+
+    function removeFile(idx) {
+      URL.revokeObjectURL(files[idx].previewUrl);
+      files.splice(idx, 1);
+      renderThumbs();
+    }
+
+    function renderThumbs() {
+      const grid = document.getElementById('thumb-grid');
+      if (!files.length) { grid.innerHTML = ''; return; }
+      grid.innerHTML = files.map((f, i) => {
+        const cls  = f.scanType === 'kda' ? 'badge-kda' : f.scanType === 'damage' ? 'badge-dmg' : 'badge-unk';
+        const label = f.scanType === 'kda' ? 'KDA' : f.scanType === 'damage' ? '数据' : '?';
+        return `
+          <div class="thumb-item">
+            <img src="${f.previewUrl}" alt="${f.file.name}" title="${f.file.name}" />
+            <span class="type-badge ${cls}">${label}</span>
+            <button class="remove-btn" onclick="removeFile(${i})">✕</button>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Batch process ──────────────────────────────────────────────────────
+    async function startBatch() {
+      if (!files.length) { showMsg('process-msg', '请先选择截图', 'err'); return; }
+      const pwd = document.getElementById('password').value;
+      if (!pwd) { showMsg('process-msg', '请输入密码', 'err'); return; }
+
+      const btn = document.getElementById('process-btn');
+      btn.disabled = true;
+      btn.textContent = '识别中…';
+      showMsg('process-msg', '', '');
+
+      setProgress(true, '正在上传并识别截图…', 30);
+
+      const form = new FormData();
+      files.forEach(f => form.append('images', f.file));
+
+      try {
+        setProgress(true, '正在扫描截图类型并配对…', 50);
+        const res = await fetch(`${API}/api/upload/batch`, {
+          method: 'POST',
+          headers: { 'x-password': pwd },
+          body: form,
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || '识别失败');
+        }
+        setProgress(true, '正在提取数据…', 80);
+        const data = await res.json();
+        setProgress(true, '完成', 100);
+        setTimeout(() => setProgress(false), 600);
+
+        renderResults(data);
+      } catch (e) {
+        setProgress(false);
+        showMsg('process-msg', e.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚡ 开始批量识别';
+      }
+    }
+
+    function setProgress(show, text = '', pct = 0) {
+      const wrap = document.getElementById('progress-wrap');
+      wrap.style.display = show ? 'block' : 'none';
+      if (show) {
+        document.getElementById('progress-text').textContent = text;
+        document.getElementById('progress-bar').style.width = pct + '%';
+      }
+    }
+
+    // ── Render results ─────────────────────────────────────────────────────
+    function renderResults(data) {
+      extractedGames = data.games.filter(g => g.status === 'ok');
+
+      const defaultDate  = document.getElementById('default-date').value;
+
+      // 给每场分配默认 date（game_sequence 由后端自动分配）
+      extractedGames.forEach((g, i) => {
+        g._date  = defaultDate;
+      });
+
+      document.getElementById('results-section').style.display = 'block';
+      document.getElementById('save-footer').style.display     = 'flex';
+
+      const ok  = extractedGames.length;
+      const err = data.games.filter(g => g.status === 'error').length;
+      document.getElementById('results-summary').textContent =
+        `${ok} 场识别成功${err ? `，${err} 场出错` : ''}，共扫描 ${data.stats.total_images} 张截图`;
+
+      // Game cards
+      document.getElementById('games-list').innerHTML = extractedGames.map((g, i) => buildGameCard(g, i)).join('');
+
+      // Error cards
+      const errGames = data.games.filter(g => g.status === 'error');
+      // Unmatched images
+      const unmatched = data.unmatched || [];
+      const unmatchedHtml = [...errGames.map(g => `
+          <div class="unmatched-item">⚠ ${g.kda_filename} + ${g.dmg_filename}：${g.error}</div>`),
+        ...unmatched.map(u => `
+          <div class="unmatched-item">⚠ ${u.filename}：${u.reason}</div>`),
+      ].join('');
+
+      document.getElementById('unmatched-section').innerHTML = unmatchedHtml
+        ? `<div class="card"><div style="font-size:12px;color:#64748b;margin-bottom:8px">未配对 / 出错的截图</div>${unmatchedHtml}</div>`
+        : '';
+
+      updateSaveStatus();
+    }
+
+    function buildGameCard(g, i) {
+      const matchedCount = (g.players || []).filter(p => p.matched).length;
+      const resultCls  = g.result === 'win' ? 'win-badge' : 'loss-badge';
+      const resultTxt  = g.result === 'win' ? 'WIN' : 'LOSS';
+      const scoreTip   = g.match_score != null ? `配对 ${g.match_score}` : '';
+
+      // 摘要统计
+      const players = g.players || [];
+      const avgScore = players.length ? (players.reduce((s, p) => s + (parseFloat(p.score) || 0), 0) / players.length).toFixed(1) : '—';
+      const totalKills = players.reduce((s, p) => s + (parseInt(p.kills) || 0), 0);
+      const totalDeaths = players.reduce((s, p) => s + (parseInt(p.deaths) || 0), 0);
+
+      const rows = players.map(p => {
+        const isFuzzy = p.matched && p.matched_game_id && p.matched_game_id !== p.game_id;
+        const nameHtml = isFuzzy
+          ? `${p.game_id}<span class="fuzzy-hint"> ≈${p.matched_game_id}</span>`
+          : p.game_id;
+        const posCls  = POS_CLASS[p.position] || '';
+        const posHtml = p.position
+          ? `<span class="pos-badge ${posCls}">${p.position}</span>` : '—';
+        const badgeParts = [];
+        if (p.mvp) badgeParts.push('🏅');
+        if (p.rating) badgeParts.push(`${ratingIcon(p.rating)} ${p.rating}`);
+        const badge = badgeParts.join(' ') || '—';
+        const score = p.score || '—';
+        return `
+          <tr>
+            <td><span class="${p.matched ? 'matched-icon' : 'unmatched-icon'}">${p.matched ? '✓' : '?'}</span></td>
+            <td>${nameHtml}</td>
+            <td>${posHtml}</td>
+            <td style="color:#a78bfa">${p.hero || '—'}</td>
+            <td style="color:#fbbf24">${p.kills}/${p.deaths}/${p.assists}</td>
+            <td style="color:#22d3ee">${score}</td>
+            <td style="color:#94a3b8">${(p.damage/1000).toFixed(1)}k</td>
+            <td>${badge || '—'}</td>
+          </tr>`;
+      }).join('');
+
+      return `
+        <div class="game-card" id="gc-${i}">
+          <div class="game-card-header" onclick="toggleCard(${i})">
+            <span class="game-idx">#${i + 1}</span>
+            <span class="result-badge ${resultCls}">${resultTxt}</span>
+            <span class="member-count">${matchedCount}/5 人 | 均分 ${avgScore} | 总 ${totalKills}/${totalDeaths}</span>
+            <span class="match-score">${scoreTip}</span>
+            <span class="src-files">${g.kda_filename} + ${g.dmg_filename}</span>
+            <span class="chevron">▶</span>
+          </div>
+          <div class="game-card-body">
+            <div class="date-edit-row">
+              <label>日期</label>
+              <input type="date" value="${g._date}" onchange="updateGame(${i},'_date',this.value)" />
+            </div>
+            <table class="player-tbl">
+              <thead><tr><th></th><th>昵称</th><th>位置</th><th>英雄</th><th>K/D/A</th><th>评分</th><th>伤害</th><th>徽章</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function toggleCard(i) {
+      document.getElementById(`gc-${i}`).classList.toggle('open');
+    }
+
+    function updateGame(i, field, val) {
+      extractedGames[i][field] = val;
+    }
+
+    function updateSaveStatus() {
+      document.getElementById('save-status').textContent =
+        `共 ${extractedGames.length} 场，确认后点击「全部保存」写入数据库`;
+    }
+
+    // ── Save all ───────────────────────────────────────────────────────────
+    async function saveAll() {
+      if (!extractedGames.length) return;
+      const pwd = document.getElementById('password').value;
+
+      const saveBtn = document.getElementById('save-btn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = '保存中…';
+
+      const payload = extractedGames.map(g => ({
+        game_date:  g._date,
+        result:     g.result,
+        players:    g.players,
+      }));
+
+      const form = new FormData();
+      form.append('games_data', JSON.stringify(payload));
+
+      try {
+        const res = await fetch(`${API}/api/upload/batch_save`, {
+          method: 'POST',
+          headers: { 'x-password': pwd },
+          body: form,
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || '保存失败');
+        }
+        const data = await res.json();
+        const skipped = data.results.filter(r => r.status === 'skipped').length;
+        const errors  = data.results.filter(r => r.status === 'error').length;
+        let msg = `✓ 成功保存 ${data.saved} 场`;
+        if (skipped) msg += `，${skipped} 场已存在跳过`;
+        if (errors)  msg += `，${errors} 场出错`;
+        showMsg('save-msg', msg, 'ok');
+      } catch (e) {
+        showMsg('save-msg', e.message, 'err');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = '✓ 全部保存';
+      }
+    }
+
+    // ── Utils ──────────────────────────────────────────────────────────────
+    function showMsg(elId, text, type) {
+      const el = document.getElementById(elId);
+      if (!text) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="msg msg-${type === 'err' ? 'err' : 'ok'}">${text}</div>`;
+    }
+  </script>
+</body>
+</html>

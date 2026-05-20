@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JKG · 数据管理</title>
+  <script src="chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d1a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    header { background: linear-gradient(135deg,#1a0a2e,#0d0d1a); border-bottom: 1px solid #2d2d4e; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; color: #a78bfa; letter-spacing: 2px; }
+    .logo span { color: #fbbf24; }
+    .logo-img { height: 34px; width: auto; border-radius: 4px; }
+    nav a { color: #94a3b8; text-decoration: none; margin-left: 20px; font-size: 14px; }
+    nav a:hover { color: #e2e8f0; }
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+    h1 { font-size: 22px; font-weight: 700; margin-bottom: 20px; }
+
+    .controls { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .controls label { font-size: 12px; color: #64748b; }
+    .controls input { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 6px; padding: 7px 10px; color: #e2e8f0; font-size: 13px; }
+    .controls input:focus { outline: none; border-color: #7c3aed; }
+    .controls .btn { background: #7c3aed; color: #fff; border: none; border-radius: 6px; padding: 8px 20px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .controls .btn:hover { opacity: .85; }
+    .controls .btn-danger { background: #dc2626; }
+
+    .session-card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 10px; margin-bottom: 14px; overflow: hidden; }
+    .session-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; cursor: pointer; user-select: none; flex-wrap: wrap; }
+    .session-header:hover { background: rgba(255,255,255,.02); }
+    .session-header .date { font-weight: 700; font-size: 14px; color: #e2e8f0; min-width: 100px; }
+    .session-header .seq { color: #64748b; font-size: 12px; }
+    .result-badge { font-weight: 700; font-size: 12px; padding: 2px 10px; border-radius: 4px; }
+    .win-badge  { background: rgba(52,211,153,.15); color: #34d399; }
+    .loss-badge { background: rgba(248,113,113,.15); color: #f87171; }
+    .session-header .actions { margin-left: auto; display: flex; gap: 6px; }
+    .session-header .actions button { background: transparent; border: 1px solid #2d2d4e; border-radius: 4px; padding: 4px 10px; font-size: 12px; color: #64748b; cursor: pointer; }
+    .session-header .actions button:hover { border-color: #7c3aed; color: #e2e8f0; }
+    .session-header .actions button.del:hover { border-color: #dc2626; color: #f87171; }
+    .chevron { color: #475569; transition: transform .2s; }
+    .session-card.open .chevron { transform: rotate(90deg); }
+
+    .session-body { display: none; padding: 0 16px 14px; }
+    .session-card.open .session-body { display: block; }
+
+    .player-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .player-tbl th { color: #475569; font-weight: 500; padding: 5px 8px; text-align: left; border-bottom: 1px solid #1e1e32; }
+    .player-tbl td { padding: 5px 8px; border-bottom: 1px solid #1a1a2e; }
+    .player-tbl tr:last-child td { border-bottom: none; }
+    .player-tbl input { background: #0d0d1a; border: 1px solid #2d2d4e; border-radius: 4px; padding: 3px 6px; color: #e2e8f0; font-size: 12px; width: 50px; }
+    .player-tbl input.wide { width: 70px; }
+    .player-tbl input.name-input { width: 90px; }
+    .player-tbl .save-btn { background: #059669; border: none; border-radius: 3px; padding: 3px 8px; font-size: 11px; color: #fff; cursor: pointer; }
+    .player-tbl .save-btn:hover { opacity: .8; }
+
+    .status-msg { font-size: 13px; padding: 8px 14px; border-radius: 6px; margin: 10px 0; }
+    .status-msg.ok { background: #052e16; border: 1px solid #22c55e; color: #86efac; }
+    .status-msg.err { background: #450a0a; border: 1px solid #ef4444; color: #fca5a5; }
+    .status-msg.info { background: #1e1e32; border: 1px solid #475569; color: #94a3b8; }
+
+    .pos-badge { font-size: 10px; padding: 1px 5px; border-radius: 3px; }
+    .pos-top    { background: #7c1d1d; color: #fca5a5; }
+    .pos-bot    { background: #14532d; color: #86efac; }
+    .pos-jungle { background: #1e3a5f; color: #93c5fd; }
+    .pos-mid    { background: #3b0764; color: #d8b4fe; }
+    .pos-sup    { background: #78350f; color: #fde68a; }
+
+    .empty { color: #475569; text-align: center; padding: 40px; font-size: 14px; }
+    .loading { color: #475569; padding: 20px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="logo.jpeg" class="logo-img" alt="JKG" />Hangzhou <span>JK Gaming</span></div>
+    <nav>
+      <a href="index.html">← 总览</a>
+      <a href="datacenter.html">数据中心</a>
+      <a href="upload.html">上传战报</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>数据管理</h1>
+    <p style="color:#64748b;font-size:14px;margin-bottom:20px">查看、修改、删除已保存的场次数据。修改后点该行「✓ 保存」生效。</p>
+
+    <div class="controls">
+      <label>密码</label>
+      <input type="password" id="password" placeholder="jkgnb" style="width:120px" />
+      <label style="margin-left:12px">显示</label>
+      <select id="limit-select" onchange="loadSessions()" style="background:#1a1a2e;border:1px solid #2d2d4e;border-radius:6px;padding:7px 10px;color:#e2e8f0;font-size:13px">
+        <option value="20">最近 20 场</option>
+        <option value="50" selected>最近 50 场</option>
+        <option value="100">最近 100 场</option>
+      </select>
+      <button class="btn" onclick="loadSessions()">刷新</button>
+    </div>
+
+    <div id="status"></div>
+    <div id="sessions-list"><div class="loading">加载中…</div></div>
+  </main>
+
+  <script>
+    const API = (window.location.hostname === 'localhost' && window.location.port === '3000')
+        ? 'http://localhost:8000'
+        : '';
+    const POS_CLASS = { '对抗路':'pos-top','发育路':'pos-bot','打野':'pos-jungle','中路':'pos-mid','辅助':'pos-sup' };
+    function ratingIcon(r) { if (!r) return ''; if (r.includes('顶级')) return '⭐'; if (r.includes('金牌')) return '🥇'; if (r.includes('银牌')) return '🥈'; if (r.includes('铜牌')) return '🥉'; return ''; }
+    let sessions = [];
+
+    async function loadSessions() {
+      const list = document.getElementById('sessions-list');
+      list.innerHTML = '<div class="loading">加载中…</div>';
+      document.getElementById('status').innerHTML = '';
+
+      const limit = document.getElementById('limit-select').value;
+      try {
+        const data = await fetch(`${API}/api/upload/sessions?limit=${limit}`).then(r => r.json());
+        sessions = data;
+        renderSessions(data);
+      } catch (e) {
+        list.innerHTML = `<div class="status-msg err">加载失败：${e.message}</div>`;
+      }
+    }
+
+    function renderSessions(sessions) {
+      const list = document.getElementById('sessions-list');
+      if (!sessions.length) {
+        list.innerHTML = '<div class="empty">暂无数据</div>';
+        return;
+      }
+
+      list.innerHTML = sessions.map((s, idx) => {
+        const pwd = document.getElementById('password').value;
+        const resultCls = s.result === 'win' ? 'win-badge' : 'loss-badge';
+        const resultTxt = s.result === 'win' ? 'WIN' : 'LOSS';
+
+        const rows = (s.player_stats || []).map(ps => {
+          const m = ps.members || {};
+          const posCls = POS_CLASS[ps.position] || '';
+          const posHtml = ps.position ? `<span class="pos-badge ${posCls}">${ps.position}</span>` : '—';
+          const badgeParts = [];
+          if (ps.mvp) badgeParts.push('🏅');
+          if (ps.rating) badgeParts.push(`${ratingIcon(ps.rating)} ${ps.rating}`);
+          const badge = badgeParts.join(' ') || '—';
+          const isMvp = ps.mvp;
+          return `
+            <tr>
+              <td style="color:${m.color || '#a78bfa'}">${m.name || '?'}</td>
+              <td style="color:#a78bfa">${ps.hero || '—'}</td>
+              <td>${posHtml}</td>
+              <td><input class="name-input" value="${ps.kills}" onchange="markDirty(${ps.id},'kills',this.value)" /></td>
+              <td><input value="${ps.deaths}" onchange="markDirty(${ps.id},'deaths',this.value)" /></td>
+              <td><input value="${ps.assists}" onchange="markDirty(${ps.id},'assists',this.value)" /></td>
+              <td><input class="wide" value="${ps.damage}" onchange="markDirty(${ps.id},'damage',this.value)" /></td>
+              <td><input class="wide" value="${ps.damage_taken}" onchange="markDirty(${ps.id},'damage_taken',this.value)" /></td>
+              <td><input style="width:60px" value="${ps.score || ''}" onchange="markDirty(${ps.id},'score',this.value)" /></td>
+              <td>${badge || '—'}</td>
+              <td><button class="save-btn" id="save-${ps.id}" onclick="saveRow(${ps.id})" style="display:none">✓ 保存</button></td>
+            </tr>`;
+        }).join('');
+
+        return `
+          <div class="session-card" id="sc-${s.id}">
+            <div class="session-header" onclick="toggleSession(${s.id})">
+              <span class="date">${s.date}</span>
+              <span class="seq">#${s.game_sequence}</span>
+              <span class="result-badge ${resultCls}">${resultTxt}</span>
+              <span class="actions">
+                <button class="del" onclick="event.stopPropagation();deleteSession(${s.id})">🗑 删除</button>
+              </span>
+              <span class="chevron">▶</span>
+            </div>
+            <div class="session-body">
+              <table class="player-tbl">
+                <thead><tr><th>成员</th><th>英雄</th><th>位置</th><th>击杀</th><th>死亡</th><th>助攻</th><th>伤害</th><th>承伤</th><th>评分</th><th>徽章</th><th></th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    let _dirty = {};
+
+    function markDirty(statId, field, value) {
+      if (!_dirty[statId]) _dirty[statId] = {};
+      _dirty[statId][field] = value;
+      const btn = document.getElementById(`save-${statId}`);
+      if (btn) btn.style.display = 'inline-block';
+    }
+
+    async function saveRow(statId) {
+      const updates = _dirty[statId];
+      if (!updates) return;
+
+      // 数值转换
+      const numeric = {};
+      for (const [k, v] of Object.entries(updates)) {
+        if (['kills','deaths','assists','damage','damage_taken','gold'].includes(k)) {
+          numeric[k] = parseInt(v) || 0;
+        } else if (k === 'score') {
+          numeric[k] = parseFloat(v) || 0;
+        } else {
+          numeric[k] = v;
+        }
+      }
+
+      try {
+        const pwd = document.getElementById('password').value;
+        const res = await fetch(`${API}/api/upload/player_stat/${statId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-password': pwd },
+          body: JSON.stringify(numeric),
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || '保存失败');
+        delete _dirty[statId];
+        document.getElementById(`save-${statId}`).style.display = 'none';
+        showStatus('已保存', 'ok');
+      } catch (e) {
+        showStatus('保存失败：' + e.message, 'err');
+      }
+    }
+
+    async function deleteSession(sessionId) {
+      if (!confirm('确认删除这局数据？删除后不可恢复。')) return;
+      try {
+        const pwd = document.getElementById('password').value;
+        const res = await fetch(`${API}/api/upload/session/${sessionId}`, {
+          method: 'DELETE',
+          headers: { 'x-password': pwd },
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || '删除失败');
+        showStatus('已删除', 'ok');
+        loadSessions();
+      } catch (e) {
+        showStatus('删除失败：' + e.message, 'err');
+      }
+    }
+
+    function toggleSession(id) {
+      document.getElementById(`sc-${id}`).classList.toggle('open');
+    }
+
+    function showStatus(text, type) {
+      document.getElementById('status').innerHTML = `<div class="status-msg ${type}">${text}</div>`;
+    }
+
+    // ── Init ──
+    loadSessions();
+  </script>
+</body>
+</html>

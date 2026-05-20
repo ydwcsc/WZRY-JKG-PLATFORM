@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JKG · 成员详情</title>
+  <script src="chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d1a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    header { background: linear-gradient(135deg,#1a0a2e,#0d0d1a); border-bottom: 1px solid #2d2d4e; padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; color: #a78bfa; letter-spacing: 2px; }
+    .logo span { color: #fbbf24; }
+    .logo-img { height: 34px; width: auto; border-radius: 4px; }
+    nav a { color: #94a3b8; text-decoration: none; margin-left: 20px; font-size: 14px; }
+    nav a:hover { color: #e2e8f0; }
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+
+    /* ── Profile bar ── */
+    .profile-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+    .profile-info { display: flex; align-items: center; gap: 16px; }
+    .avatar { width: 64px; height: 64px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 800; color: #0d0d1a; flex-shrink: 0; }
+    .profile-info h1 { font-size: 26px; font-weight: 700; }
+    .profile-info .ids { color: #64748b; font-size: 13px; margin-top: 3px; }
+    .filters { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .account-tabs { display: flex; gap: 6px; }
+    .tab-btn { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 6px; padding: 6px 14px; font-size: 13px; color: #94a3b8; cursor: pointer; transition: all .2s; }
+    .tab-btn.active { border-color: var(--color); color: var(--color); background: rgba(255,255,255,.04); }
+    .date-range { display: flex; align-items: center; gap: 6px; }
+    .date-range input { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 6px; padding: 6px 10px; color: #e2e8f0; font-size: 13px; width: 130px; }
+    .date-range input:focus { outline: none; border-color: #7c3aed; }
+    .date-sep { color: #475569; }
+
+    /* ── Panels / common ── */
+    .panel { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .panel-title { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; font-weight: 600; }
+
+    /* ── Stat cards ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .scard { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 10px; padding: 16px 12px; text-align: center; }
+    .scard .v { font-size: 26px; font-weight: 700; line-height: 1.1; }
+    .scard .l { font-size: 11px; color: #64748b; margin-top: 5px; }
+
+    /* ── Ratings row ── */
+    .ratings-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    .rating-badge { display: flex; align-items: center; gap: 6px; background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 8px; padding: 8px 16px; font-size: 14px; }
+    .rating-badge .count { font-weight: 700; font-size: 18px; }
+    .badge-mvp    { border-color: #fbbf24; color: #fbbf24; }
+    .badge-top    { border-color: #f59e0b; color: #f59e0b; }
+    .badge-gold   { border-color: #eab308; color: #eab308; }
+    .badge-silver { border-color: #94a3b8; color: #94a3b8; }
+    .badge-bronze { border-color: #b45309; color: #cd7c2b; }
+
+    /* ── Position table ── */
+    .pos-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .pos-table th { color: #64748b; font-weight: 500; padding: 7px 10px; text-align: left; border-bottom: 1px solid #2d2d4e; }
+    .pos-table td { padding: 9px 10px; border-bottom: 1px solid #1e1e32; }
+    .pos-table tr:last-child td { border-bottom: none; }
+    .pos-name { font-weight: 600; }
+    .pos-top    { color: #fca5a5; }
+    .pos-bot    { color: #86efac; }
+    .pos-jungle { color: #93c5fd; }
+    .pos-mid    { color: #d8b4fe; }
+    .pos-sup    { color: #fde68a; }
+    .no-data { color: #475569; font-style: italic; }
+
+    /* ── Trend chart ── */
+    .trend-controls { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .trend-controls select { background: #0d0d1a; border: 1px solid #2d2d4e; border-radius: 6px; padding: 6px 10px; color: #e2e8f0; font-size: 13px; cursor: pointer; }
+    .trend-controls select:focus { outline: none; border-color: #7c3aed; }
+    .gran-group { display: flex; gap: 0; border: 1px solid #2d2d4e; border-radius: 6px; overflow: hidden; }
+    .gran-btn { background: #0d0d1a; border: none; padding: 6px 14px; font-size: 13px; color: #64748b; cursor: pointer; transition: all .15s; }
+    .gran-btn.active { background: #7c3aed; color: #fff; }
+    .trend-canvas-wrap { position: relative; height: 220px; }
+
+    /* ── Hero grid ── */
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    .hero-canvas-wrap { position: relative; height: 200px; }
+    .hero-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .hero-table th { color: #64748b; font-weight: 500; padding: 6px 8px; border-bottom: 1px solid #2d2d4e; text-align: left; }
+    .hero-table td { padding: 8px; border-bottom: 1px solid #1e1e32; }
+    .hero-table tr:last-child td { border-bottom: none; }
+
+    /* ── Game table ── */
+    .game-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .game-table th { color: #64748b; font-weight: 500; padding: 7px 8px; text-align: left; border-bottom: 1px solid #2d2d4e; }
+    .game-table td { padding: 8px; border-bottom: 1px solid #1e1e32; }
+    .game-table tr:last-child td { border-bottom: none; }
+    .win-t  { color: #34d399; font-weight: 700; }
+    .loss-t { color: #f87171; font-weight: 700; }
+
+    .loading { color: #475569; padding: 20px 0; text-align: center; }
+
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid2 { grid-template-columns: 1fr; }
+      .profile-bar { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="logo.jpeg" class="logo-img" alt="JKG" />Hangzhou <span>JK Gaming</span></div>
+    <nav>
+      <a href="index.html">← 总览</a>
+      <a href="datacenter.html">数据中心</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Profile + Filters -->
+    <div class="profile-bar">
+      <div class="profile-info" id="profile-info"><div class="loading">加载中…</div></div>
+      <div class="filters">
+        <div class="account-tabs" id="account-tabs"></div>
+        <div class="date-range">
+          <input type="date" id="start-date" />
+          <span class="date-sep">—</span>
+          <input type="date" id="end-date" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Key Stats -->
+    <div class="stats-grid" id="stats-grid"></div>
+
+    <!-- Ratings / Badges -->
+    <div class="ratings-row" id="ratings-row"></div>
+
+    <!-- Position breakdown -->
+    <div class="panel">
+      <div class="panel-title">位置数据</div>
+      <div id="pos-table-wrap"><div class="loading">加载中…</div></div>
+    </div>
+
+    <!-- Trend chart -->
+    <div class="panel">
+      <div class="trend-controls">
+        <select id="trend-metric"></select>
+        <div class="gran-group">
+          <button class="gran-btn active" data-gran="day">日</button>
+          <button class="gran-btn" data-gran="week">周</button>
+          <button class="gran-btn" data-gran="month">月</button>
+        </div>
+      </div>
+      <div class="trend-canvas-wrap"><canvas id="trend-chart"></canvas></div>
+    </div>
+
+    <!-- Hero usage -->
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-title">英雄使用分布</div>
+        <div class="hero-canvas-wrap"><canvas id="hero-chart"></canvas></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">英雄详情</div>
+        <table class="hero-table">
+          <thead><tr><th>英雄</th><th>场次</th><th>胜率</th></tr></thead>
+          <tbody id="hero-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent games -->
+    <div class="panel">
+      <div class="panel-title">近期战绩</div>
+      <table class="game-table">
+        <thead>
+          <tr><th>日期</th><th>场次</th><th>胜负</th><th>英雄</th><th>位置</th><th>K/D/A</th><th>评分</th><th>伤害</th><th>承伤</th><th>徽章</th></tr>
+        </thead>
+        <tbody id="game-body"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <script>
+    const API = (window.location.hostname === 'localhost' && window.location.port === '3000')
+        ? 'http://localhost:8000'
+        : '';
+    const memberId = new URLSearchParams(location.search).get('id');
+    if (!memberId) location.href = 'index.html';
+
+    // ── State ──────────────────────────────────────────────────────────────
+    let memberColor = '#a78bfa';
+    let currentAccount = 'all';
+    let trendChart = null;
+    let heroChart  = null;
+
+    const METRICS = [
+      { key: 'kda',            label: 'KDA' },
+      { key: 'win_rate',       label: '胜率(%)' },
+      { key: 'avg_damage',     label: '场均伤害' },
+      { key: 'avg_gold',       label: '场均经济' },
+      { key: 'damage_share',   label: '输出占比(%)' },
+      { key: 'gold_share',     label: '经济占比(%)' },
+      { key: 'participation',  label: '参团率(%)' },
+      { key: 'gold_to_damage', label: '经济转输出' },
+      { key: 'total_kills',    label: '总击杀' },
+      { key: 'total_assists',  label: '总助攻' },
+      { key: 'avg_score',      label: '场均评分' },
+      { key: 'total_deaths',   label: '总死亡' },
+    ];
+
+    const POS_COLORS = {
+      '对抗路': '#fca5a5',
+      '发育路': '#86efac',
+      '打野':   '#93c5fd',
+      '中路':   '#d8b4fe',
+      '辅助':   '#fde68a',
+    };
+
+    // ── Init ───────────────────────────────────────────────────────────────
+    function buildTrendMetricSelect() {
+      const sel = document.getElementById('trend-metric');
+      METRICS.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.key;
+        opt.textContent = m.label;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener('change', fetchAndRenderTrend);
+    }
+
+    function bindGranButtons() {
+      document.querySelectorAll('.gran-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.gran-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          fetchAndRenderTrend();
+        });
+      });
+    }
+
+    function bindDateInputs() {
+      ['start-date', 'end-date'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          fetchAndRenderDetailed();
+          fetchAndRenderTrend();
+        });
+      });
+    }
+
+    // ── Detailed stats ─────────────────────────────────────────────────────
+    async function fetchAndRenderDetailed() {
+      const p = buildDateParams();
+      const data = await fetch(`${API}/api/stats/member/${memberId}/detailed?${p}`).then(r => r.json());
+
+      memberColor = data.member.color || '#a78bfa';
+
+      renderProfileInfo(data.member);
+      renderAccountTabs(data.member, data.by_game_id);
+
+      const stats = (currentAccount !== 'all' && data.by_game_id?.[currentAccount])
+        ? data.by_game_id[currentAccount]
+        : data.overall;
+
+      renderStatCards(stats);
+      renderRatings(stats);
+      renderPositionTable(data.by_position);
+    }
+
+    function renderProfileInfo(m) {
+      document.getElementById('profile-info').innerHTML = `
+        <div class="avatar" style="background:${m.color || '#a78bfa'}">${m.name[0]}</div>
+        <div>
+          <h1 style="color:${m.color || '#a78bfa'}">${m.name}</h1>
+          <div class="ids">${(m.game_ids || []).join(' / ')}</div>
+        </div>`;
+    }
+
+    function renderAccountTabs(member, byGameId) {
+      const wrap = document.getElementById('account-tabs');
+      const ids = member.game_ids || [];
+      if (ids.length <= 1) { wrap.innerHTML = ''; return; }
+
+      const tabs = [{ key: 'all', label: '全部' }, ...ids.map(id => ({ key: id, label: id }))];
+      wrap.innerHTML = tabs.map(t => `
+        <button class="tab-btn${t.key === currentAccount ? ' active' : ''}"
+          style="--color:${memberColor}"
+          onclick="switchAccount('${t.key}')">${t.label}</button>
+      `).join('');
+    }
+
+    function switchAccount(account) {
+      currentAccount = account;
+      fetchAndRenderDetailed();
+    }
+
+    function renderStatCards(s) {
+      if (!s) { document.getElementById('stats-grid').innerHTML = ''; return; }
+      const c = memberColor;
+      document.getElementById('stats-grid').innerHTML = `
+        <div class="scard"><div class="v" style="color:${c}">${s.kda}</div><div class="l">KDA</div></div>
+        <div class="scard"><div class="v" style="color:${c}">${s.win_rate}%</div><div class="l">胜率</div></div>
+        <div class="scard"><div class="v">${s.games}</div><div class="l">出场次数</div></div>
+        <div class="scard"><div class="v" style="color:${c}">${s.avg_score}</div><div class="l">场均评分</div></div>
+        <div class="scard"><div class="v">${s.participation}%</div><div class="l">参团率</div></div>
+        <div class="scard"><div class="v">${(s.avg_damage/1000).toFixed(1)}k</div><div class="l">场均伤害</div></div>
+        <div class="scard"><div class="v">${s.damage_share}%</div><div class="l">输出占比</div></div>
+        <div class="scard"><div class="v">${s.gold_to_damage}</div><div class="l">经济转输出</div></div>
+        <div class="scard"><div class="v">${s.total_kills} / ${s.total_deaths} / ${s.total_assists}</div><div class="l">总 K/D/A</div></div>
+      `;
+    }
+
+    function renderRatings(s) {
+      if (!s) { document.getElementById('ratings-row').innerHTML = ''; return; }
+      document.getElementById('ratings-row').innerHTML = `
+        <div class="rating-badge badge-mvp">🏅 MVP <span class="count">${s.mvp_count}</span></div>
+        <div class="rating-badge badge-top">⭐ 顶级 <span class="count">${s.rating_top}</span></div>
+        <div class="rating-badge badge-gold">🥇 金牌 <span class="count">${s.rating_gold}</span></div>
+        <div class="rating-badge badge-silver">🥈 银牌 <span class="count">${s.rating_silver}</span></div>
+        <div class="rating-badge badge-bronze">🥉 铜牌 <span class="count">${s.rating_bronze}</span></div>
+      `;
+    }
+
+    function renderPositionTable(byPos) {
+      const wrap = document.getElementById('pos-table-wrap');
+      if (!byPos || !Object.keys(byPos).length) {
+        wrap.innerHTML = '<div class="no-data">暂无位置数据</div>';
+        return;
+      }
+      const rows = ['对抗路','发育路','打野','中路','辅助'].map(pos => {
+        const s = byPos[pos];
+        if (!s) return `<tr><td class="pos-name" style="color:${POS_COLORS[pos]}">${pos}</td><td colspan="6" class="no-data">无数据</td></tr>`;
+        return `
+          <tr>
+            <td class="pos-name" style="color:${POS_COLORS[pos]}">${pos}</td>
+            <td>${s.games} 场</td>
+            <td>${s.kda}</td>
+            <td>${s.damage_share}%</td>
+            <td>${s.participation}%</td>
+            <td>${s.gold_to_damage}</td>
+            <td>${s.win_rate}%</td>
+          </tr>`;
+      }).join('');
+      wrap.innerHTML = `
+        <table class="pos-table">
+          <thead><tr><th>位置</th><th>场次</th><th>KDA</th><th>输出占比</th><th>参团率</th><th>经济转输出</th><th>胜率</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    // ── Trend chart ────────────────────────────────────────────────────────
+    async function fetchAndRenderTrend() {
+      const metric = document.getElementById('trend-metric').value;
+      const gran   = document.querySelector('.gran-btn.active').dataset.gran;
+      const p = buildDateParams();
+      p.set('metric', metric);
+      p.set('granularity', gran);
+
+      const data = await fetch(`${API}/api/stats/member/${memberId}/trend?${p}`).then(r => r.json());
+
+      if (trendChart) { trendChart.destroy(); trendChart = null; }
+
+      const ctx = document.getElementById('trend-chart').getContext('2d');
+      trendChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: data.metric_label,
+            data: data.values,
+            borderColor: memberColor,
+            backgroundColor: memberColor + '22',
+            borderWidth: 2,
+            pointBackgroundColor: memberColor,
+            pointRadius: 4,
+            tension: 0.3,
+            fill: true,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { mode: 'index', intersect: false },
+          },
+          scales: {
+            x: { ticks: { color: '#64748b', maxTicksLimit: 10 }, grid: { color: '#1e1e32' } },
+            y: { ticks: { color: '#64748b' }, grid: { color: '#1e1e32' }, beginAtZero: false },
+          },
+        },
+      });
+    }
+
+    // ── Hero & games ───────────────────────────────────────────────────────
+    async function fetchHeroAndGames() {
+      const data = await fetch(`${API}/api/stats/member/${memberId}`).then(r => r.json());
+
+      // Hero doughnut
+      if (heroChart) { heroChart.destroy(); heroChart = null; }
+      const heroes = data.heroes.slice(0, 8);
+      heroChart = new Chart(document.getElementById('hero-chart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: heroes.map(h => h.hero),
+          datasets: [{
+            data: heroes.map(h => h.count),
+            backgroundColor: ['#a78bfa','#fbbf24','#34d399','#f87171','#60a5fa','#f97316','#818cf8','#2dd4bf'],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, cutout: '60%',
+          plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 11 }, boxWidth: 12 } } },
+        },
+      });
+
+      document.getElementById('hero-table-body').innerHTML = data.heroes.map(h => `
+        <tr><td>${h.hero}</td><td>${h.count}</td><td>${h.win_rate}%</td></tr>
+      `).join('');
+
+      // Rating badge → emoji helper
+      function ratingIcon(r) { if (!r) return ''; if (r.includes('顶级')) return '⭐'; if (r.includes('金牌')) return '🥇'; if (r.includes('银牌')) return '🥈'; if (r.includes('铜牌')) return '🥉'; return ''; }
+      document.getElementById('game-body').innerHTML = data.recent_games.map(g => {
+        const sess = g.sessions;
+        const pos = g.position || '—';
+        const posColor = POS_COLORS[pos] || '#64748b';
+        const badgeParts = [];
+        if (g.mvp) badgeParts.push('🏅');
+        if (g.rating) badgeParts.push(`${ratingIcon(g.rating)} ${g.rating}`);
+        const badge = badgeParts.join(' ') || '—';
+        const score = g.score || '—';
+        return `
+          <tr>
+            <td>${sess.date}</td>
+            <td>#${sess.game_sequence}</td>
+            <td class="${sess.result === 'win' ? 'win-t' : 'loss-t'}">${sess.result === 'win' ? 'WIN' : 'LOSS'}</td>
+            <td>${g.hero || '—'}</td>
+            <td style="color:${posColor}">${pos}</td>
+            <td>${g.kills}/${g.deaths}/${g.assists}</td>
+            <td style="color:#a78bfa">${score}</td>
+            <td>${(g.damage/1000).toFixed(1)}k</td>
+            <td>${(g.damage_taken/1000).toFixed(1)}k</td>
+            <td>${badge || '—'}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    // ── Helpers ─────────────────────────────────────────────────────────────
+    function buildDateParams() {
+      const p = new URLSearchParams();
+      const s = document.getElementById('start-date').value;
+      const e = document.getElementById('end-date').value;
+      if (s) p.set('start_date', s);
+      if (e) p.set('end_date', e);
+      return p;
+    }
+
+    // ── Bootstrap ──────────────────────────────────────────────────────────
+    buildTrendMetricSelect();
+    bindGranButtons();
+    bindDateInputs();
+    fetchAndRenderDetailed();
+    fetchAndRenderTrend();
+    fetchHeroAndGames();
+  </script>
+</body>
+</html>

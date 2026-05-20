@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JKG · 战队数据平台</title>
+  <script src="chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0d0d1a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+    /* Header */
+    header { background: linear-gradient(135deg, #1a0a2e, #0d0d1a); border-bottom: 1px solid #2d2d4e; padding: 20px 32px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; color: #a78bfa; letter-spacing: 2px; }
+    .logo span { color: #fbbf24; }
+    .logo-img { height: 34px; width: auto; border-radius: 4px; }
+    nav a { color: #94a3b8; text-decoration: none; margin-left: 24px; font-size: 14px; transition: color .2s; }
+    nav a:hover { color: #e2e8f0; }
+
+    /* Main */
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+    /* Stats bar */
+    .stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 32px; }
+    .stat-card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; text-align: center; }
+    .stat-card .val { font-size: 36px; font-weight: 700; }
+    .stat-card .lbl { font-size: 13px; color: #64748b; margin-top: 4px; }
+    .green { color: #34d399; }
+    .red { color: #f87171; }
+    .purple { color: #a78bfa; }
+    .gold { color: #fbbf24; }
+
+    /* Section title */
+    h2 { font-size: 16px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+
+    /* Members grid */
+    .members-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; margin-bottom: 40px; }
+    .member-card { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 12px; padding: 20px; cursor: pointer; transition: border-color .2s, transform .15s; text-decoration: none; color: inherit; display: block; }
+    .member-card:hover { border-color: #7c3aed; transform: translateY(-2px); }
+    .member-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .member-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 16px; color: #0d0d1a; }
+    .member-name { font-size: 18px; font-weight: 700; }
+    .member-ids { font-size: 12px; color: #64748b; margin-top: 2px; }
+    .member-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .ms { text-align: center; }
+    .ms .v { font-size: 20px; font-weight: 700; }
+    .ms .l { font-size: 11px; color: #64748b; }
+
+    /* Attendance bar */
+    .attendance-bar-wrap { margin-top: 10px; }
+    .attendance-label { display: flex; justify-content: space-between; font-size: 12px; color: #64748b; margin-bottom: 4px; }
+    .bar-bg { background: #2d2d4e; border-radius: 4px; height: 6px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+
+    /* Recent games */
+    .game-list { display: flex; flex-direction: column; gap: 8px; }
+    .game-row { background: #1a1a2e; border: 1px solid #2d2d4e; border-radius: 8px; padding: 14px 20px; display: flex; align-items: center; gap: 16px; }
+    .game-result { font-weight: 700; font-size: 14px; width: 36px; text-align: center; }
+    .game-date { color: #64748b; font-size: 13px; min-width: 100px; }
+    .game-players { display: flex; gap: 8px; flex-wrap: wrap; }
+    .player-chip { font-size: 12px; padding: 2px 8px; border-radius: 12px; background: #2d2d4e; }
+    .win .game-result { color: #34d399; }
+    .loss .game-result { color: #f87171; }
+    .win { border-left: 3px solid #34d399; }
+    .loss { border-left: 3px solid #f87171; }
+
+    @media (max-width: 640px) {
+      .stats-bar { grid-template-columns: repeat(2, 1fr); }
+      header { flex-direction: column; gap: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo"><img src="logo.jpeg" class="logo-img" alt="JKG" />Hangzhou <span>JK Gaming</span></div>
+    <nav>
+      <a href="index.html">总览</a>
+      <a href="datacenter.html">数据中心</a>
+      <a href="manage.html">数据管理</a>
+      <a href="upload.html">上传战报</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 战队数据概览 -->
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-card"><div class="val purple" id="total-games">—</div><div class="lbl">总场次</div></div>
+      <div class="stat-card"><div class="val green" id="wins">—</div><div class="lbl">胜场</div></div>
+      <div class="stat-card"><div class="val red" id="losses">—</div><div class="lbl">败场</div></div>
+      <div class="stat-card"><div class="val gold" id="win-rate">—</div><div class="lbl">胜率</div></div>
+    </div>
+
+    <!-- 成员卡片 -->
+    <h2>成员数据</h2>
+    <div class="members-grid" id="members-grid">
+      <div style="color:#64748b">加载中...</div>
+    </div>
+
+    <!-- 近期战绩 -->
+    <h2>近期战绩</h2>
+    <div class="game-list" id="game-list">
+      <div style="color:#64748b">加载中...</div>
+    </div>
+  </main>
+
+  <script>
+    const API = (window.location.hostname === 'localhost' && window.location.port === '3000')
+        ? 'http://localhost:8000'
+        : '';
+
+    async function loadTeamStats() {
+      let data;
+      try {
+        data = await fetch(`${API}/api/stats/team`).then(r => { if (!r.ok) throw new Error(r.statusText); return r.json(); });
+      } catch (e) {
+        console.error('loadTeamStats 失败', e);
+        document.getElementById('total-games').textContent = 'ERR';
+        document.getElementById('wins').textContent = 'ERR';
+        document.getElementById('losses').textContent = 'ERR';
+        document.getElementById('win-rate').textContent = 'ERR';
+        return;
+      }
+      document.getElementById('total-games').textContent = data.total_games;
+      document.getElementById('wins').textContent = data.wins;
+      document.getElementById('losses').textContent = data.losses;
+      document.getElementById('win-rate').textContent = data.win_rate + '%';
+
+      const list = document.getElementById('game-list');
+      if (!data.recent_games.length) { list.innerHTML = '<div style="color:#64748b">暂无数据</div>'; return; }
+      list.innerHTML = data.recent_games.map(g => `
+        <div class="game-row ${g.result}">
+          <span class="game-result">${g.result === 'win' ? 'WIN' : 'LOSS'}</span>
+          <span class="game-date">${g.date} &nbsp;第 ${g.game_sequence} 局</span>
+        </div>
+      `).join('');
+    }
+
+    async function loadMembers() {
+      let data;
+      try {
+        data = await fetch(`${API}/api/stats/members`).then(r => { if (!r.ok) throw new Error(r.statusText); return r.json(); });
+      } catch (e) {
+        console.error('loadMembers 失败', e);
+        document.getElementById('members-grid').innerHTML = '<div style="color:#64748b">加载失败</div>';
+        return;
+      }
+      const grid = document.getElementById('members-grid');
+      if (!data.length) { grid.innerHTML = '<div style="color:#64748b">暂无数据</div>'; return; }
+
+      grid.innerHTML = data.map(m => `
+        <a class="member-card" href="member.html?id=${m.id}">
+          <div class="member-header">
+            <div class="member-avatar" style="background:${m.color}">${m.name[0]}</div>
+            <div>
+              <div class="member-name">${m.name}</div>
+              <div class="member-ids">${m.game_ids ? m.game_ids.join(' / ') : ''}</div>
+            </div>
+          </div>
+          <div class="member-stats">
+            <div class="ms"><div class="v" style="color:${m.color}">${m.kda}</div><div class="l">KDA</div></div>
+            <div class="ms"><div class="v">${(m.avg_damage / 1000).toFixed(1)}k</div><div class="l">场均伤害</div></div>
+            <div class="ms"><div class="v">${m.attended}</div><div class="l">出勤局数</div></div>
+          </div>
+          <div class="attendance-bar-wrap">
+            <div class="attendance-label"><span>出勤率</span><span>${m.attendance_rate}%</span></div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${m.attendance_rate}%;background:${m.color}"></div></div>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    loadTeamStats();
+    loadMembers();
+  </script>
+</body>
+</html>

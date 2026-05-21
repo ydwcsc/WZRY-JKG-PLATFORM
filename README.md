@@ -74,8 +74,8 @@ code/
 ### 1. 克隆项目
 
 ```bash
-git clone https://github.com/your-username/jkg-platform.git
-cd jkg-platform/code
+git clone git@github.com:ydwcsc/WZRY-JKG-PLATFORM.git
+cd WZRY-JKG-PLATFORM/code
 ```
 
 ### 2. 初始化数据库
